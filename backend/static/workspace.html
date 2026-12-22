@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>StudySync - Active Learning Session</title>
+  
+  <script>
+    const navigationEntry = performance.getEntriesByType('navigation')[0];
+    if (navigationEntry?.type === 'reload' && navigationEntry.serverTiming?.some(entry => entry.name === 'cache-bypass')) {
+      location.replace('/');
+    }
+    try {
+      if (localStorage.getItem('studysync.theme') === 'light') document.documentElement.className = 'light';
+    } catch { /* Storage may be disabled. */ }
+  </script>
+  <link rel="stylesheet" href="/static/workspace-utilities.css?v=layout3">
+  <link rel="stylesheet" href="/static/styles.css?v=layout3">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800;900&amp;display=swap" media="print" onload="this.media='all'">
+</head>
+<body class="bg-background text-on-surface font-body-md selection:bg-primary/30 h-screen overflow-hidden flex flex-col relative">
+  
+  <header class="workspace-header">
+    <a href="/" class="wordmark" aria-label="StudySync home">
+      <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#auto_awesome"></use></svg>StudySync
+    </a>
+    <nav aria-label="Main navigation">
+      <a id="progress-link" href="/static/workspace.html?skipUpload=true&amp;view=progress">Progress</a>
+    </nav>
+    <div class="header-actions">
+      <button id="settings-toggle" aria-label="Settings" popovertarget="workspace-settings"><svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#settings"></use></svg></button>
+    </div>
+  </header>
+
+  <section id="workspace-settings" popover aria-labelledby="settings-heading">
+    <div class="settings-row">
+      <h2 id="settings-heading">Settings</h2>
+      <button aria-label="Close settings" popovertarget="workspace-settings" popovertargetaction="hide">
+        <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#close"></use></svg>
+      </button>
+    </div>
+    <fieldset>
+      <legend>Theme</legend>
+      <div class="theme-choices">
+        <label><input type="radio" name="theme" value="dark" checked>
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#moon"></use></svg>Dark
+        </label>
+        <label><input type="radio" name="theme" value="light">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#sun"></use></svg>Light
+        </label>
+      </div>
+    </fieldset>
+    <div class="settings-row">
+      <label for="lesson-volume">Lesson volume</label>
+      <output for="lesson-volume" id="volume-level">100%</output>
+    </div>
+    <div class="settings-row">
+      <button id="mute-lesson" aria-label="Mute lesson">
+        <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#volume"></use></svg>
+      </button>
+      <input type="range" id="lesson-volume" min="0" max="100" value="100">
+    </div>
+    <details id="workspace-support">
+      <summary>
+        <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#help"></use></svg>Support
+        <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#chevron_right"></use></svg>
+      </summary>
+      <p><strong>Upload trouble?</strong> Use a PDF, PPTX or PPT with up to 20 slides. If conversion fails, export the deck as a PDF.</p>
+      <p><strong>Lesson interrupted?</strong> Open Progress in this browser. Choose Resume if available to keep finished chapters.</p>
+      <p><strong>No sound?</strong> Unmute the lesson above and check your browser tab and device volume.</p>
+    </details>
+  </section>
+
+  <template id="error-notice">
+    <div class="error-banner">
+      <span role="alert"></span>
+      <button type="button" aria-label="Close error" title="Close error">
+        <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#close"></use></svg>
+      </button>
+    </div>
+  </template>
+
+  <div class="workspace-layout flex flex-1 overflow-hidden">
+    <!-- SideNavBar (Shared Component) -->
+    <aside id="workspace-nav" class="hidden md:flex flex-col h-full w-64 bg-surface-container-low/90 backdrop-blur-2xl border-r border-ink/5 transition-all duration-300 ease-in-out relative">
+      <button type="button" id="sidebar-toggle" aria-controls="lesson-nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></svg>
+      </button>
+      <nav id="lesson-nav" aria-label="Lesson tools" class="flex-1 px-2 space-y-1">
+        <!-- Workspace Link -->
+        <button type="button" id="nav-workspace" class="flex items-center gap-3 text-on-primary-container bg-primary-container rounded-lg mx-2 px-4 py-3 transition-all cursor-pointer">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#edit_note"></use></svg>
+          <span class="font-label-sm text-label-sm">Workspace</span>
+        </button>
+        <button id="nav-solver" type="button" aria-controls="solver-sidebar-card" aria-expanded="true" class="flex w-full items-center gap-3 text-on-surface-variant transition-all">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#forum"></use></svg>
+          <span class="font-label-sm text-label-sm">Doubt Solver</span>
+        </button>
+        <!-- Generate Notes Link (NEW) -->
+        <button type="button" id="nav-notes" class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface px-4 py-3 hover:bg-ink/5 transition-all cursor-pointer">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#description"></use></svg>
+          <span class="font-label-sm text-label-sm">Study Notes</span>
+        </button>
+        <!-- Resources Link with drop toggle -->
+        <div class="relative">
+          <button type="button" id="nav-resources" class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface px-4 py-3 hover:bg-ink/5 transition-all cursor-pointer">
+            <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#folder_open"></use></svg>
+            <span class="font-label-sm text-label-sm">Study Resources</span>
+          </button>
+          <!-- Popup Card Dropdown -->
+          <div id="resources-dropdown" class="absolute left-4 bottom-12 w-56 bg-surface-container-high border border-ink/10 rounded-2xl p-4 shadow-2xl space-y-2 opacity-0 pointer-events-none transform translate-y-2 transition-all duration-300 z-40">
+            <p class="font-label-sm text-[10px] text-primary uppercase tracking-wider mb-2">Reference Files</p>
+            <button class="resource-download-btn w-full text-left p-2 rounded-lg text-label-sm hover:bg-ink/5 transition-colors flex items-center gap-2" data-resource="lesson">
+              <svg class="ui-icon text-[16px] text-secondary" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#download"></use></svg>Full lesson video
+            </button>
+            <button class="resource-download-btn w-full text-left p-2 rounded-lg text-label-sm hover:bg-ink/5 transition-colors flex items-center gap-2" data-resource="notes">
+              <svg class="ui-icon text-[16px] text-secondary" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#download"></use></svg>Study_Guide.pdf
+            </button>
+            <button class="resource-download-btn w-full text-left p-2 rounded-lg text-label-sm hover:bg-ink/5 transition-colors flex items-center gap-2" data-resource="source">
+              <svg class="ui-icon text-[16px] text-secondary" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#download"></use></svg>Lecture_Slides.pdf
+            </button>
+          </div>
+        </div>
+        <!-- Take Quiz Link -->
+        <button type="button" id="nav-quiz" class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface px-4 py-3 hover:bg-ink/5 transition-all cursor-pointer">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#quiz"></use></svg>
+          <span class="font-label-sm text-label-sm">Take Quiz</span>
+        </button>
+      </nav>
+      
+      
+      <div class="p-4 border-t border-ink/5">
+        <button id="sidebar-reset-btn" class="w-full homepage-button flex items-center justify-center gap-2 hover:brightness-110 active:scale-95 transition-all">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#add"></use></svg>
+          <span>Start New Lesson</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 overflow-y-auto p-gutter relative flex flex-col gap-6" id="main-workspace">
+      
+      <!-- INITIAL STATE: Upload (Visible initially) -->
+      <section class="flex-1 flex flex-col items-center justify-center transition-all duration-500" id="upload-state">
+        <div id="upload-error" class="error-slot w-full max-w-2xl mb-4"></div>
+        <button type="button" id="retry-deck" hidden class="mb-4 rounded-xl bg-primary px-6 py-3 font-bold text-on-primary">Resume saved lesson</button>
+        <a id="resume-deck" href="/static/workspace.html?skipUpload=true" class="hidden mb-4 text-primary font-semibold underline">Reopen my current presentation</a>
+        <div id="drop-zone" role="button" tabindex="0" aria-label="Choose your PDF or presentation">
+          <input type="file" id="file-uploader" class="hidden" accept=".pdf,.pptx,.ppt">
+          <div id="upload-prompt" class="flex flex-col items-center text-center">
+            <div class="upload-symbol" aria-hidden="true">
+              <svg class="ui-icon"><use href="/static/workspace-icons.svg?v=prefs1#cloud_upload"></use></svg>
+            </div>
+            <h1>Create a <span>narrated lesson</span></h1>
+            <p class="upload-hint">Drop your presentation here or choose a file.</p>
+            <span class="homepage-button">Choose file <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#arrow_forward"></use></svg></span>
+            <p class="upload-formats">PDF, PPTX or PPT &nbsp;·&nbsp; Up to 20 slides</p>
+          </div>
+        </div>
+
+        <section id="upload-progress-container" class="hidden w-full space-y-6" aria-labelledby="upload-status-label" tabindex="-1">
+            <div class="flex items-center gap-3 mb-2 justify-center text-primary font-bold animate-pulse">
+              <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#auto_awesome"></use></svg>
+              <span id="upload-status-label">Preparing your lesson...</span>
+            </div>
+            <p id="upload-eta" role="status" class="text-sm text-center"></p>
+            
+            <!-- Step 1: Slide Detection -->
+            <div class="space-y-2">
+              <div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
+                <span>Reading your presentation</span>
+                <span id="load-val-1">0%</span>
+              </div>
+              <div class="w-full h-2 bg-ink/5 rounded-full overflow-hidden">
+                <div id="load-bar-1" class="w-[0%] h-full bg-primary transition-all duration-300"></div>
+              </div>
+            </div>
+            
+            <!-- Step 2: Text Extraction -->
+            <div class="space-y-2">
+              <div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
+                <span>Writing scripts and notes</span>
+                <span id="load-val-2">0%</span>
+              </div>
+              <div class="w-full h-2 bg-ink/5 rounded-full overflow-hidden">
+                <div id="load-bar-2" class="w-[0%] h-full bg-secondary transition-all duration-300"></div>
+              </div>
+            </div>
+            <!-- Female narration -->
+            <div class="space-y-2">
+              <div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
+                <span>Recording narration</span>
+                <span id="load-val-3">0%</span>
+              </div>
+              <div class="w-full h-2 bg-ink/5 rounded-full overflow-hidden">
+                <div id="load-bar-3" class="w-[0%] h-full bg-secondary transition-all duration-300"></div>
+              </div>
+            </div>
+            
+          <button type="button" id="open-lesson" hidden class="homepage-button">Open lesson <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#arrow_forward"></use></svg></button>
+        </section>
+        <p class="upload-privacy">Your AI provider may receive slide content. Only upload material you can share.</p>
+      </section>
+
+      <!-- ACTIVE STATE: Learning Session (Hidden initially) -->
+      <section class="hidden flex-1 flex flex-col gap-6 opacity-0 transform translate-y-4 transition-all duration-700" id="active-session">
+        <div id="playback-error" class="error-slot"></div>
+        <p id="lesson-eta" role="status" class="text-sm text-center"></p>
+        
+        <!-- Video Player / Content Canvas Container (Stretched Full Width) -->
+        <div id="deck-canvas-container" class="relative w-full aspect-[16/9] max-h-[500px] rounded-3xl overflow-hidden glass-panel group flex items-center justify-center bg-surface-container transition-all duration-500">
+          
+          <video id="activeSlideVideo" playsinline preload="metadata" aria-label="Narrated lesson" class="w-full h-full object-contain"></video>
+          <!-- Inner Loader indicator -->
+          <div id="hero-loader" class="absolute inset-0 flex flex-col items-center justify-center bg-surface/95 z-30 transition-opacity duration-500">
+            <svg class="animate-spin h-10 w-10 text-primary mb-3" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span id="hero-loader-text" class="text-label-sm text-on-surface-variant font-semibold">Loading lesson...</span>
+          </div>
+          
+        </div>
+        <div id="narrator-controls">
+          <a href="/resources/lesson" download="StudySync-Lesson.mp4" class="text-sm font-bold text-primary underline">Download MP4</a>
+          <label class="text-sm" for="lesson-speed">Speed
+            <select id="lesson-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+          </label>
+          <span role="status" id="speech-status" class="text-sm">Loading video…</span>
+        </div>
+        <div id="speech-controls">
+          <div class="lesson-timeline">
+            <input id="lesson-seek" type="range" min="0" max="1000" value="0" step="0.1" disabled aria-label="Seek across lesson">
+            <output id="seek-label" for="lesson-seek">Preparing lesson</output>
+          </div>
+          <div class="flex justify-center items-center gap-4 p-2 rounded-2xl bg-surface">
+            <button id="prev-btn" class="group/btn flex flex-col items-center gap-2">
+              <div class="w-10 h-10 rounded-full bg-ink/10 backdrop-blur-md flex items-center justify-center border border-ink/20 group-hover/btn:bg-primary group-hover/btn:text-on-primary-fixed transition-all">
+                <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#chevron_left"></use></svg>
+              </div>
+              <span class="font-label-sm text-[10px] text-ink/70">Previous</span>
+            </button>
+            
+            <div class="flex items-center gap-4 glass-panel px-6 py-2 rounded-full">
+              <button id="replay-btn" aria-label="Previous step" class="text-ink hover:text-primary transition-colors"><svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#skip_previous"></use></svg></button>
+              <button id="play-pause-btn" aria-label="Play" disabled class="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-on-primary-fixed shadow-lg active:scale-95 duration-100 transition-transform">
+                <svg id="play-icon" class="ui-icon text-2xl" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#play_arrow"></use></svg>
+                <svg id="pause-icon" class="ui-icon text-2xl" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#pause"></use></svg>
+              </button>
+              <button id="forward-btn" aria-label="Next step" class="text-ink hover:text-primary transition-colors"><svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#skip_next"></use></svg></button>
+            </div>
+            
+            <button id="next-btn" class="group/btn flex flex-col items-center gap-2">
+              <div class="w-10 h-10 rounded-full bg-ink/10 backdrop-blur-md flex items-center justify-center border border-ink/20 group-hover/btn:bg-primary group-hover/btn:text-on-primary-fixed transition-all">
+                <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#chevron_right"></use></svg>
+              </div>
+              <span class="font-label-sm text-[10px] text-ink/70">Next</span>
+            </button>
+          </div>
+          
+        </div>
+
+        <div class="flex justify-between text-sm text-on-surface-variant">
+          <span id="slide-number-badge"></span>
+          <a class="underline text-primary" href="/resources/source" target="_blank" rel="noopener">Original PDF</a>
+        </div>
+          <div id="transcript-container-card" class="w-full shrink-0 max-h-56 glass-panel rounded-2xl p-6 flex flex-col justify-start relative overflow-hidden">
+            <p class="text-primary font-label-sm mb-2 uppercase tracking-wider text-[11px] z-10" id="transcript-heading">Lesson transcript</p>
+            <div class="overflow-y-auto max-h-36 pr-2 z-10">
+              <p id="live-transcript" class="text-on-surface-variant text-body-md italic leading-relaxed">
+                "Presentation successfully analyzed. Welcome to StudySync. Please press play to start the visual lesson or ask questions in the sidebar!"
+              </p>
+            </div>
+          </div>
+      </section>
+      
+      <!-- AI NOTES GENERATION PANEL (Hidden initially) -->
+      <section id="notes-panel" class="absolute inset-0 bg-surface/95 backdrop-blur-md z-45 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <!-- Loader during notes compiling -->
+        <div class="hidden glass-panel p-8 rounded-3xl max-w-2xl w-[90%] border border-ink/10 shadow-2xl flex flex-col gap-6 transform scale-95 transition-transform duration-300 max-h-[85vh] z-40 overflow-hidden" id="notes-card">
+          <div class="flex justify-between items-center border-b border-ink/5 pb-4">
+            <h3 class="font-headline-md text-body-lg font-bold text-primary flex items-center gap-2">
+              <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#description"></use></svg>
+              <span id="notes-title">Study notes</span>
+            </h3>
+            <button id="close-notes-btn" aria-label="Close notes" class="p-1 hover:bg-ink/5 rounded-full"><svg class="ui-icon text-sm" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#close"></use></svg></button>
+          </div>
+          
+          <!-- Notes Content parchment block -->
+          <div id="notes-parchment-content" class="flex-1 overflow-y-auto pr-2 space-y-4 text-on-surface-variant leading-relaxed text-body-md scrollbar-hide">
+            <!-- Filled dynamically -->
+          </div>
+          
+          <div id="notes-error" class="error-slot"></div>
+          <!-- Notes Actions footer -->
+          <div class="border-t border-ink/5 pt-4 flex gap-4">
+            <button id="download-notes-btn" class="flex-1 homepage-button flex items-center justify-center gap-2 hover:brightness-110 active:scale-95 transition-all">
+              <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#download"></use></svg>
+              Download PDF
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Right Sidebar (AI Doubt Solver) -->
+    <aside id="solver-sidebar-card" aria-labelledby="solver-title" class="w-80 bg-surface-container-low/90 backdrop-blur-2xl border-l border-ink/5 flex flex-col h-full z-10">
+      <div id="solver-resize" role="separator" aria-orientation="vertical" aria-label="Doubt Solver width" aria-controls="solver-sidebar-card" tabindex="0" title="Drag or use arrow keys to resize. Double-click to reset."></div>
+      <div id="solver-header" class="border-b border-ink/5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="ui-icon text-secondary" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#forum"></use></svg>
+          <h3 id="solver-title" class="font-headline-md text-body-lg font-bold">Doubt Solver</h3>
+          <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse" aria-hidden="true"></span>
+        </div>
+        <button id="close-solver-btn" type="button" aria-label="Close Doubt Solver" title="Close Doubt Solver">
+          <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#close"></use></svg>
+        </button>
+      </div>
+      
+      <!-- Chat Area -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <!-- AI Initial Message -->
+        <div class="flex flex-col gap-2 bubble-in">
+          <div class="flex items-center gap-2">
+            <div class="w-6 h-6 rounded-md bg-secondary/20 flex items-center justify-center">
+              <svg class="ui-icon text-secondary text-[14px]" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#psychology"></use></svg>
+            </div>
+            <span class="font-label-sm text-[11px] text-on-surface-variant">StudySync Tutor</span>
+          </div>
+          <div class="glass-panel p-4 rounded-2xl rounded-tl-none">
+            <p class="text-on-surface text-body-md">Ask about the slides or explore a related topic, even if the presentation doesn't cover it.</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Input Area -->
+      <div class="p-4 border-t border-ink/5">
+        <div class="relative">
+          <textarea id="chat-input" class="w-full bg-surface-container-highest border border-ink/10 rounded-2xl py-3 pl-4 pr-12 text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary transition-all resize-none overflow-hidden" placeholder="Ask about this lesson..." rows="1"></textarea>
+          <button aria-label="Send message" id="chat-send-btn" class="absolute right-2 bottom-2 w-10 h-10 rounded-xl bg-primary text-on-primary-fixed flex items-center justify-center active:scale-95 transition-transform">
+            <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#send"></use></svg>
+          </button>
+        </div>
+        <div id="slide-suggestions" class="flex flex-col gap-1 mt-3 max-h-32 overflow-y-auto"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Quiz Performance Modal Overlay (Hidden initially) -->
+  <div id="quiz-modal" class="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div class="glass-panel p-8 rounded-3xl max-w-md w-[90%] border border-ink/10 shadow-2xl flex flex-col gap-6 transform scale-95 transition-transform duration-300" id="quiz-modal-card">
+      
+      <div class="flex justify-between items-center border-b border-ink/5 pb-4">
+        <h3 class="font-headline-md text-body-lg font-bold text-primary">Slide quiz</h3>
+        <button id="close-modal-btn" aria-label="Close quiz" class="p-1 hover:bg-ink/5 rounded-full"><svg class="ui-icon text-sm" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#close"></use></svg></button>
+      </div>
+      
+      <!-- Quiz Content Area -->
+      <div id="quiz-content-container">
+        <!-- Questions view -->
+        <div id="quiz-question-view" class="space-y-4">
+          <p class="text-on-surface-variant text-body-md" id="quiz-prompt-label">Five questions. Select an answer to see why.</p>
+          <div class="p-4 bg-ink/5 rounded-xl border border-ink/5">
+            <p class="font-bold text-on-surface text-body-md mb-2" id="quiz-question-num">Slide quiz</p>
+            <p class="text-on-surface text-body-md font-semibold" id="quiz-question-text">Choose a slide to start the quiz.</p>
+            <div class="mt-4 space-y-2" id="quiz-options-list">
+              <!-- Render options dynamically -->
+            </div>
+          </div>
+        </div>
+        
+        <!-- Results view (Hidden initially) -->
+        <div id="quiz-result-view" class="hidden text-center space-y-6 py-4">
+          <div class="w-24 h-24 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(132,202,255,0.2)]">
+            <span id="quiz-score-gauge" class="font-display-lg text-headline-md font-bold text-primary">0/5</span>
+          </div>
+          <div>
+            <h4 id="quiz-headline" class="font-headline-md text-on-surface">Perfect Score!</h4>
+            <p id="quiz-comment" class="text-on-surface-variant text-body-md mt-1">Review the explanations to improve your score.</p>
+          </div>
+          <button id="quiz-retry-btn" class="w-full homepage-button flex items-center justify-center gap-2 hover:brightness-110 active:scale-95 transition-all">
+            <svg class="ui-icon" aria-hidden="true"><use href="/static/workspace-icons.svg?v=prefs1#restart_alt"></use></svg>
+            Try another quiz
+          </button>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <!-- Top Floating Toast Notification Container (Shared system) -->
+  <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-55 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Scripts -->
+  <script src="/static/app.js?v=layout3"></script>
+</body>
+</html>

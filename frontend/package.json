@@ -1,0 +1,20 @@
+{
+  "name": "studysync-landing",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "build:workspace": "node build-workspace.mjs" },
+  "dependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "lucide-react": "0.546.0",
+    "framer-motion": "12.40.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "vite": "6.4.2",
+    "tailwindcss": "4.3.0",
+    "@tailwindcss/node": "4.3.0",
+    "@tailwindcss/oxide": "4.3.0",
+    "@tailwindcss/vite": "4.3.0"
+  }
+}

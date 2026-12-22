@@ -1,0 +1,39 @@
+# Python virtual environments & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local runtime tools, downloaded voice models & session data
+.tools/
+backend/.data/
+backend/.models/
+*.sqlite3
+*.db
+
+# Frontend dependencies & build artifacts
+node_modules/
+frontend/dist/
+.next/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & temporary files
+*.log
+*.tmp
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp

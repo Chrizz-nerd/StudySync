@@ -1,0 +1,54 @@
+@import "tailwindcss" source(none);
+
+/* Same base, typography and accent as the StudySync landing page. */
+@theme {
+  --color-background: #0c0c0c;
+  --color-surface: #0c0c10;
+  --color-surface-container-low: #111115;
+  --color-surface-container: #17191e;
+  --color-surface-container-high: #1c1e24;
+  --color-surface-container-highest: #202329;
+  --color-on-surface: #d7e2ea;
+  --color-ink: #fff;
+  --color-on-surface-variant: #a9b4c2;
+  --color-primary: #84caff;
+  --color-primary-container: #1b2a38;
+  --color-on-primary: #0f172a;
+  --color-on-primary-fixed: #0f172a;
+  --color-on-primary-container: #a5d9ff;
+  --color-secondary: #bbdcf4;
+  --color-error: #fca5a5;
+  --spacing-gutter: 24px;
+  --font-sans: "Kanit", "Segoe UI", sans-serif;
+  --font-body-md: var(--font-sans);
+  --font-headline-md: var(--font-sans);
+  --font-display-lg: var(--font-sans);
+  --font-label-sm: var(--font-sans);
+  --text-headline-md: 1.5rem;
+  --text-headline-md--line-height: 1.3;
+  --text-label-sm: .875rem;
+  --text-label-sm--line-height: 1.4;
+  --text-body-lg: 1.125rem;
+  --text-body-md: 1rem;
+  --text-body-sm: .875rem;
+}
+
+:root.light {
+  color-scheme: light;
+  --color-background: #f5f8fc;
+  --color-surface: #fff;
+  --color-surface-container-low: #fff;
+  --color-surface-container: #eef4fa;
+  --color-surface-container-high: #fff;
+  --color-surface-container-highest: #f0f5fb;
+  --color-on-surface: #203449;
+  --color-ink: #10243a;
+  --color-on-surface-variant: #4a6178;
+  --color-primary: #0867ac;
+  --color-primary-container: #e0efff;
+  --color-on-primary: #fff;
+  --color-on-primary-fixed: #fff;
+  --color-on-primary-container: #145989;
+  --color-secondary: #286993;
+  --color-error: #b42318;
+}
