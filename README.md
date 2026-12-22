@@ -143,3 +143,7 @@ The [tests](backend/tests) use simulated AI replies, so they won't spend your AP
 ```
 
 To test real PDF rendering and PowerPoint conversion too, set `STUDYSYNC_MEDIA_TEST=1` and `STUDYSYNC_OFFICE_TEST=1` in your terminal before running the tests. The [developer guide](docs/StudySync.md) includes the exact commands, voice settings and deployment notes.
+
+## Acknowledgements
+
+Thanks to [Bhadra-99](https://github.com/Bhadra-99) for helping build the StudySync backend.
