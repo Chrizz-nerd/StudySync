@@ -26,9 +26,14 @@ jobs:
       - name: Install backend dependencies
         run: python -m pip install -r backend/requirements.txt
       - run: python -m pip check
+      - name: Download local voices
+        run: python backend/scripts/download_voices.py
       - name: Run tests with simulated AI responses
+        env:
+          STUDYSYNC_MEDIA_TEST: "1"
         run: python -m unittest discover -s backend/tests -v
       - name: Check installed Python packages for known vulnerabilities
+        if: success() || failure()
         run: |
           python -m pip freeze --local > "$RUNNER_TEMP/packages.txt"
           pipx run pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/packages.txt"
@@ -36,12 +41,3 @@ jobs:
         if: success() || failure()
         run: npm audit --audit-level=high
         working-directory: frontend
-      - name: Preview npm security updates
-        if: failure()
-        working-directory: frontend
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-exact vite@6.4.6
-          npm audit fix --package-lock-only --ignore-scripts
-          git diff --stat
-          node -e 'const p=require("./package-lock.json").packages; for (const name of ["nanoid","source-map-js","postcss","vite"]) {const d=p["node_modules/"+name]; console.log(name,d.version,d.integrity)}'
-          git diff --unified=0 | grep -E '^[+-]' | grep -Ev '"(version|resolved|integrity)":' || true
