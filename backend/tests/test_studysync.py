@@ -35,6 +35,33 @@ LESSON = {"title": "Numbers", "key_points": ["One"], "definition": "Counting.",
           "suggestions": ["One?", "Two?", "Three?"], "questions": [QUIZ, QUIZ]}
 
 
+def check_video(case, video, min_seconds, min_volume, times=()):
+    import subprocess
+    import imageio_ffmpeg
+    import numpy as np
+
+    reader = imageio_ffmpeg.read_frames(str(video))
+    try:
+        metadata = next(reader)
+    finally:
+        reader.close()
+    case.assertEqual(tuple(metadata['size']), (1280, 720))
+    case.assertGreater(metadata['duration'], min_seconds)
+    ffmpeg = [imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-nostdin', '-i', str(video)]
+    audio = subprocess.check_output(ffmpeg + ['-map', '0:a:0', '-f', 'f32le', '-'], timeout=60)
+    samples = np.frombuffer(audio, dtype='<f4')
+    case.assertGreater(samples.size, 0)
+    case.assertGreater(np.abs(samples).max(), min_volume)
+    frames = []
+    for timestamp in times:
+        frame = subprocess.check_output(ffmpeg + [
+            '-ss', str(timestamp), '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'
+        ], timeout=60)
+        case.assertEqual(len(frame), 1280 * 720 * 3)
+        frames.append(np.frombuffer(frame, dtype=np.uint8).astype(float))
+    return frames
+
+
 def pdf(count=1):
     buffer = io.BytesIO()
     image = Image.new("RGB", (240, 150), "white")
@@ -696,7 +723,6 @@ class TestStudySync(unittest.TestCase):
             self.assertIn(b"ftyp",self.client.get("/videos/"+name).content[:20])
             self.assertEqual(self.client.get("/videos/"+name, headers={"Range":"bytes=0-10"}).status_code,206)
         self.assertEqual(len(self.calls),1)
-        from moviepy import VideoFileClip
         import numpy as np
         details = self.client.get("/slides/1/analysis").json()
         self.assertEqual(len(details["analysis"]["steps"]), 3)
@@ -705,14 +731,8 @@ class TestStudySync(unittest.TestCase):
         for video in (self.root/"jobs").glob("*/videos/lesson.mp4"):
             starts = [item["start"] for item in info["timeline"]]
             self.assertTrue(0 == starts[0] < starts[1] < starts[2])
-            with VideoFileClip(str(video)) as clip:
-                self.assertEqual(list(clip.size), [1280, 720])
-                first = clip.get_frame(0.1).astype(float)
-                second = clip.get_frame((starts[1]+starts[2])/2).astype(float)
-                self.assertGreater(np.abs(first - second).mean(), 5)
-                self.assertGreater(clip.duration,1)
-                self.assertIsNotNone(clip.audio)
-                self.assertGreater(clip.audio.max_volume(),0.001)
+            first, second = check_video(self, video, 1, 0.001, (0.1, (starts[1]+starts[2])/2))
+            self.assertGreater(np.abs(first - second).mean(), 5)
 
     def test_gemini_provider_lesson_and_chat(self):
         from types import SimpleNamespace
@@ -1078,7 +1098,6 @@ class TestStudySync(unittest.TestCase):
 
     def test_piper_tts_and_parallel_video_pipeline(self):
         from types import SimpleNamespace
-        from moviepy import VideoFileClip
 
         class FakeLessonInteractions:
             async def create(self, **kwargs):
@@ -1105,11 +1124,7 @@ class TestStudySync(unittest.TestCase):
             self.assertEqual(info["videos"], ["lesson.mp4"])
             self.assertEqual([c["slide"] for c in info["timeline"]], [1, 1, 1, 2, 2, 2])
             video = next((self.root / "jobs").glob("*/videos/lesson.mp4"))
-            with VideoFileClip(str(video)) as clip:
-                self.assertEqual(list(clip.size), [1280, 720])
-                self.assertGreater(clip.duration, 2)
-                self.assertIsNotNone(clip.audio)
-                self.assertGreater(clip.audio.max_volume(), 0.01)
+            check_video(self, video, 2, 0.01)
 
     def test_slide_figures_filter_and_multi_visual_rendering(self):
         from collections import Counter
