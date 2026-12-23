@@ -43,7 +43,31 @@ jobs:
         if: success() || failure()
         run: |
           python -m pip freeze --local > "$RUNNER_TEMP/packages.txt"
-          pipx run pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/packages.txt"
+          report="$RUNNER_TEMP/pip-audit.json"
+          status=0
+          pipx run pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/packages.txt" -f json -o "$report" || status=$?
+          python - "$report" "$status" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          packages = json.loads(Path(sys.argv[1]).read_text())['dependencies']
+          failed = False
+          exception = False
+          for package in packages:
+              if package.get('skip_reason'):
+                  print('Audit skipped', package['name'], package['skip_reason'])
+                  failed = True
+              for issue in package['vulns']:
+                  if (package['name'].lower() == 'pillow' and issue['id'] == 'CVE-2026-137940'
+                          and not issue['fix_versions']):
+                      print('::warning::Pillow CVE-2026-137940 has no listed fix. StudySync does not use ImageMath division or modulo.')
+                      exception = True
+                  else:
+                      print(package['name'], package['version'], issue['id'], issue['fix_versions'])
+                      failed = True
+          if not packages or failed or int(sys.argv[2]) != int(exception):
+              sys.exit('Review the dependency audit above.')
+          PY
       - name: Audit frontend packages
         if: success() || failure()
         run: npm audit --audit-level=high
