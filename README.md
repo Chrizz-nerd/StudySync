@@ -144,6 +144,10 @@ The [tests](backend/tests) use simulated AI replies, so they won't spend your AP
 
 To test real PDF rendering and PowerPoint conversion too, set `STUDYSYNC_MEDIA_TEST=1` and `STUDYSYNC_OFFICE_TEST=1` in your terminal before running the tests. The [developer guide](docs/StudySync.md) includes the exact commands, voice settings and deployment notes.
 
+### Dependency audit exception
+
+The Python audit flags Pillow’s [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). StudySync doesn’t use the affected ImageMath division or modulo operations. CI warns about this specific advisory while no fix is available and still blocks other findings. Revisit the exception before using ImageMath or when a patch is available.
+
 ## Acknowledgements
 
-Thanks to [Bhadra-99](https://github.com/Bhadra-99) for helping build the StudySync backend.
+Thanks to [Bhadra-99](https://github.com/Bhadra-99) and [brinda11-ux](https://github.com/brinda11-ux) for contributing to StudySync. Bhadra-99 helped build the backend.
